@@ -1,12 +1,10 @@
 import { Hono } from "hono";
-import { cors } from "hono/cors";
 import { db } from "./db";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 
 type ItemInput = { productId:number; quantity:number; modifiers?:string[] };
 const app = new Hono();
-app.use("/api/*", cors({ origin: (origin) => origin || "*", allowMethods:["GET","POST","PATCH"], allowHeaders:["Content-Type"] }));
 app.get("/api/health", c => c.json({ok:true, app:"El Pollo Fiero"}));
 const hashToken=(token:string)=>createHash("sha256").update(token).digest("hex");
 app.post("/api/auth/login",async c=>{
