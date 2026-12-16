@@ -382,11 +382,11 @@ async function loadInventorySection() {
     const ingredientSelect = document.getElementById('inventory-recipe-ingredient')
     ingredientSelect.innerHTML = items.map(i => `<option value="${i.id}">${esc(i.name)} (${i.unit})</option>`).join('')
     const select = document.getElementById('inventory-movement-item')
-    select.innerHTML = items.map(i => `<option value="${i.id}">${escapeHtml(i.name)} (${i.stock_on_hand} ${i.unit})</option>`).join('')
+    select.innerHTML = items.map(i => `<option value="${i.id}">${esc(i.name)} (${i.stock_on_hand} ${i.unit})</option>`).join('')
     document.getElementById('inventory-alerts').innerHTML = alerts.length
       ? `<p style="color:#b45309;font-weight:600">${alerts.length} alerta(s): stock bajo o vencimiento próximo.</p>`
       : '<p style="color:#15803d">Sin alertas de stock o vencimiento.</p>'
-    root.innerHTML = items.length ? `<div style="overflow-x:auto"><table class="data-table"><thead><tr><th>Producto</th><th>Existencia</th><th>Mínimo</th><th>Próximo vencimiento</th></tr></thead><tbody>${items.map(i => `<tr><td>${escapeHtml(i.name)}</td><td>${Number(i.stock_on_hand).toLocaleString('es-CL')} ${i.unit}</td><td>${i.minimum_stock} ${i.unit}</td><td>${i.next_expiry || '—'}</td></tr>`).join('')}</tbody></table></div>` : '<p>Aún no hay productos. Agrega el primero arriba.</p>'
+    root.innerHTML = items.length ? `<div style="overflow-x:auto"><table class="data-table"><thead><tr><th>Producto</th><th>Existencia</th><th>Mínimo</th><th>Próximo vencimiento</th></tr></thead><tbody>${items.map(i => `<tr><td>${esc(i.name)}</td><td>${Number(i.stock_on_hand).toLocaleString('es-CL')} ${i.unit}</td><td>${i.minimum_stock} ${i.unit}</td><td>${i.next_expiry || '—'}</td></tr>`).join('')}</tbody></table></div>` : '<p>Aún no hay productos. Agrega el primero arriba.</p>'
   } catch (err) { root.textContent = err.message || 'Error al cargar inventario' }
   if (_inventoryEventsBound) return
   _inventoryEventsBound = true
