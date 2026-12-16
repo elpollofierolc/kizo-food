@@ -33,7 +33,17 @@ app.post("/api/orders", async c => {
    const ins = db.query("INSERT INTO orders(order_number,order_type,customer,status,payment_method,subtotal,total) VALUES(?,?,?,'paid',?,?,?)").run(orderNo,b.orderType,String(b.customer||"").slice(0,120),b.paymentMethod,total,total);
    const oid = Number(ins.lastInsertRowid);
    const lineIns = db.query("INSERT INTO order_items(order_id,product_id,product_name,quantity,unit_price,modifiers,line_total) VALUES(?,?,?,?,?,?,?)");
-   for (const x of prepared) lineIns.run(oid,x.p.id,x.p.name,x.quantity,x.p.price,JSON.stringify(x.mods),x.line);
+   for (const x of prepared) {
+    lineIns.run(oid,x.p.id,x.p.name,x.quantity,x.p.price,JSON.stringify(x.mods),x.line);
+    const recipeRows = db.query("SELECT stock_item_id,quantity FROM recipes WHERE product_id=?").all(x.p.id) as {stock_item_id:number;quantity:number}[];
+    for (const recipe of recipeRows) {
+     const needed = recipe.quantity * x.quantity;
+     const stock = db.query("SELECT name,current_stock FROM stock_items WHERE id=? AND active=1").get(recipe.stock_item_id) as {name:string;current_stock:number}|null;
+     if (!stock || stock.current_stock < needed) throw new Error("Stock insuficiente para preparar " + x.p.name + ": " + (stock?.name || "insumo"));
+     db.query("UPDATE stock_items SET current_stock=current_stock-? WHERE id=?").run(needed,recipe.stock_item_id);
+     db.query("INSERT INTO stock_movements(stock_item_id,movement_type,quantity,unit_cost,reason,reference) VALUES(?,'salida',?,0,?,?)").run(recipe.stock_item_id,needed,"Consumo por venta",orderNo);
+    }
+   }
    return {id:oid,orderNumber:orderNo,total};
   })();
   return c.json(result,201);
