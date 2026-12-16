@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS orders (
  order_type TEXT NOT NULL CHECK(order_type IN ('local','retiro','delivery')),
  customer TEXT, status TEXT NOT NULL DEFAULT 'paid',
  payment_method TEXT NOT NULL CHECK(payment_method IN ('efectivo','tarjeta','transferencia')),
- subtotal INTEGER NOT NULL, total INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+ subtotal INTEGER NOT NULL, total INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f','now'))
 );
 CREATE TABLE IF NOT EXISTS order_items (
  id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INTEGER NOT NULL REFERENCES orders(id),
@@ -70,7 +70,7 @@ CREATE TABLE IF NOT EXISTS shifts (
  id INTEGER PRIMARY KEY AUTOINCREMENT, employee_name TEXT NOT NULL,
  opening_cash INTEGER NOT NULL CHECK(opening_cash >= 0), closing_cash INTEGER,
  expected_cash INTEGER, difference INTEGER, status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','closed')),
- opened_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, closed_at TEXT
+ opened_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f','now')), closed_at TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_shifts_status ON shifts(status,opened_at);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_one_open_shift ON shifts(status) WHERE status='open';
