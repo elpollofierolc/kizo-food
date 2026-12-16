@@ -59,7 +59,7 @@ app.post("/api/products", async c => {
  const b = await c.req.json();
  if (!b.name || !b.category || !Number.isInteger(b.price) || b.price < 0) return c.json({error:"Datos de producto inválidos"},400);
  const imageData=b.imageData==null||b.imageData===""?null:String(b.imageData);
- if(imageData && (!/^data:image\\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(imageData)||imageData.length>1600000)) return c.json({error:"La imagen debe ser JPG, PNG o WEBP y no superar 1,2 MB después de optimizarla."},400);
+ if(imageData && (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(imageData)||imageData.length>1600000)) return c.json({error:"La imagen debe ser JPG, PNG o WEBP y no superar 1,2 MB después de optimizarla."},400);
  const r = db.query("INSERT INTO products(name,category,price,unit,image_data) VALUES(?,?,?,?,?)").run(String(b.name).trim(),String(b.category).trim(),b.price,b.unit || "unidad",imageData);
  return c.json({id:Number(r.lastInsertRowid)},201);
 });
