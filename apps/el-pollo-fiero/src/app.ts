@@ -23,7 +23,8 @@ app.post("/api/orders", async c => {
    const prepared = (b.items as ItemInput[]).map(item => {
     const p = db.query("SELECT id,name,price FROM products WHERE id=? AND active=1").get(item.productId) as {id:number,name:string,price:number}|null;
     if (!p || !Number.isFinite(item.quantity) || item.quantity <= 0 || item.quantity > 1000) throw new Error("Producto o cantidad inválida");
-    const mods = Array.isArray(item.modifiers) ? item.modifiers.slice(0,2).map(String) : [];
+    if (Array.isArray(item.modifiers) && item.modifiers.length > 2) throw new Error("Máximo dos agregados por colación");
+    const mods = Array.isArray(item.modifiers) ? item.modifiers.map(String) : [];
     if (p.name.match(/1\/4 pollo|Costillar|Chuleta|Lomito/i) && (mods.length < 1 || mods.some(x=>!["mayo","arroz","papas fritas"].includes(x)))) throw new Error("Cada colación requiere uno o dos agregados válidos");
     const line = Math.round(p.price * item.quantity); total += line;
     return {p, quantity:item.quantity, mods, line};
@@ -78,6 +79,35 @@ app.post("/api/suppliers", async c => {
  if(typeof b.name!=="string"||!b.name.trim()) return c.json({error:"El nombre del proveedor es obligatorio"},400);
  const r=db.query("INSERT INTO suppliers(name,rut,phone,email,notes) VALUES(?,?,?,?,?)").run(b.name.trim().slice(0,120),String(b.rut||"").slice(0,20),String(b.phone||"").slice(0,40),String(b.email||"").slice(0,120),String(b.notes||"").slice(0,500));
  return c.json({id:Number(r.lastInsertRowid)},201);
+});
+
+
+app.get("/api/recipes", c => c.json(db.query("SELECT r.id,r.product_id,p.name AS product_name,r.stock_item_id,s.name AS stock_name,r.quantity,s.unit FROM recipes r JOIN products p ON p.id=r.product_id JOIN stock_items s ON s.id=r.stock_item_id ORDER BY p.name,s.name").all()));
+app.post("/api/recipes", async c => {
+ const b=await c.req.json(), productId=Number(b.productId), stockItemId=Number(b.stockItemId), quantity=Number(b.quantity);
+ if(!Number.isInteger(productId)||!Number.isInteger(stockItemId)||!Number.isFinite(quantity)||quantity<=0||quantity>10000) return c.json({error:"Receta inválida"},400);
+ try { const r=db.query("INSERT INTO recipes(product_id,stock_item_id,quantity) VALUES(?,?,?) ON CONFLICT(product_id,stock_item_id) DO UPDATE SET quantity=excluded.quantity").run(productId,stockItemId,quantity); return c.json({ok:true}); } catch { return c.json({error:"Producto o insumo no encontrado"},400); }
+});
+app.get("/api/purchases", c => c.json(db.query("SELECT p.*,s.name AS supplier_name FROM purchases p LEFT JOIN suppliers s ON s.id=p.supplier_id ORDER BY p.id DESC LIMIT 100").all()));
+app.post("/api/purchases", async c => {
+ const b=await c.req.json();
+ if(!Array.isArray(b.items)||!b.items.length||b.items.length>100) return c.json({error:"La compra debe incluir insumos"},400);
+ try {
+  const purchaseId=db.transaction(()=>{
+   let total=0; const prepared=b.items.map((x:any)=>{
+    const id=Number(x.stockItemId),q=Number(x.quantity),cost=Math.trunc(Number(x.unitCost));
+    const item=db.query("SELECT id FROM stock_items WHERE id=? AND active=1").get(id);
+    if(!item||!Number.isFinite(q)||q<=0||q>100000||!Number.isSafeInteger(cost)||cost<0) throw new Error("Detalle de compra inválido");
+    const line=Math.round(q*cost);total+=line;return {id,q,cost,line};
+   });
+   const p=db.query("INSERT INTO purchases(supplier_id,invoice_number,total,notes) VALUES(?,?,?,?)").run(b.supplierId?Number(b.supplierId):null,String(b.invoiceNumber||"").slice(0,80),total,String(b.notes||"").slice(0,500));
+   const pid=Number(p.lastInsertRowid), pi=db.query("INSERT INTO purchase_items(purchase_id,stock_item_id,quantity,unit_cost,line_total) VALUES(?,?,?,?,?)");
+   const movement=db.query("INSERT INTO stock_movements(stock_item_id,movement_type,quantity,unit_cost,reason,reference) VALUES(?,'entrada',?,?,?,?)");
+   for(const x of prepared){pi.run(pid,x.id,x.q,x.cost,x.line);db.query("UPDATE stock_items SET current_stock=current_stock+?,cost_per_unit=? WHERE id=?").run(x.q,x.cost,x.id);movement.run(x.id,x.q,x.cost,"Compra proveedor","Compra #"+pid);}
+   return pid;
+  })();
+  return c.json({id:purchaseId},201);
+ }catch(e){return c.json({error:e instanceof Error?e.message:"No se pudo guardar la compra"},400)}
 });
 
 export default app;
