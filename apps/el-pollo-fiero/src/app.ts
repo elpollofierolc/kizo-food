@@ -53,7 +53,8 @@ app.get("/api/orders", c => c.json(db.query("SELECT id,order_number,order_type,c
 app.get("/api/reports/today", c => {
  const row = db.query("SELECT COUNT(*) AS orders, COALESCE(SUM(total),0) AS sales FROM orders WHERE date(created_at)=date('now','localtime')").get();
  const payments = db.query("SELECT payment_method,COALESCE(SUM(total),0) AS total FROM orders WHERE date(created_at)=date('now','localtime') GROUP BY payment_method").all();
- return c.json({ ...(row as object), payments });
+ const expenses = db.query("SELECT COALESCE(SUM(amount),0) AS total FROM expenses WHERE date(created_at)=date('now','localtime')").get() as {total:number};
+ return c.json({ ...(row as object), payments, expenses:expenses.total, net:Number((row as any).sales)-expenses.total });
 });
 
 app.get("/api/stock", c => c.json(db.query("SELECT * FROM stock_items WHERE active=1 ORDER BY name").all()));
@@ -122,4 +123,12 @@ app.post("/api/purchases", async c => {
  }catch(e){return c.json({error:e instanceof Error?e.message:"No se pudo guardar la compra"},400)}
 });
 
-export default app;
+
+app.get("/api/expenses", c => c.json(db.query("SELECT * FROM expenses ORDER BY id DESC LIMIT 100").all()));
+app.post("/api/expenses", async c => {
+ const b=await c.req.json(), amount=Number(b.amount);
+ if(typeof b.description!=="string"||!b.description.trim()||!Number.isSafeInteger(amount)||amount<=0||!["efectivo","tarjeta","transferencia"].includes(b.paymentMethod)) return c.json({error:"Datos de gasto inválidos"},400);
+ const r=db.query("INSERT INTO expenses(description,category,amount,payment_method,notes) VALUES(?,?,?,?,?)").run(b.description.trim().slice(0,120),String(b.category||"General").slice(0,60),amount,b.paymentMethod,String(b.notes||"").slice(0,300));
+ return c.json({id:Number(r.lastInsertRowid)},201);
+});
+\nexport default app;
