@@ -73,6 +73,7 @@ CREATE TABLE IF NOT EXISTS shifts (
  opened_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, closed_at TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_shifts_status ON shifts(status,opened_at);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_one_open_shift ON shifts(status) WHERE status='open';
 
 
 `);
