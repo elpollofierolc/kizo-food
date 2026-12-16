@@ -12,11 +12,11 @@ import { getDatabase } from '../src/db/connection'
 const db = getDatabase()
 
 const merchant = db.query<{ id: string }, []>(
-  'SELECT id FROM merchants ORDER BY created_at ASC LIMIT 1'
+  "SELECT id FROM merchants WHERE slug = 'el-pollo-fiero' OR business_name = 'El Pollo Fiero' ORDER BY CASE WHEN slug = 'el-pollo-fiero' THEN 0 ELSE 1 END LIMIT 1"
 ).get()
 
 if (!merchant) {
-  console.error('No merchant account exists. Create the merchant account first.')
+  console.error('El Pollo Fiero merchant account was not found. Create or rename the merchant account to El Pollo Fiero first. No data was changed.')
   process.exit(1)
 }
 
