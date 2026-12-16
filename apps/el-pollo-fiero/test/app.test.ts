@@ -1,7 +1,11 @@
 import { describe, expect, test, beforeAll, afterAll } from "bun:test";
 import app from "../src/app";
 import { db } from "../src/db";
+process.env.ADMIN_PIN="654321";
+let testCookie="";
+async function request(path:string,init:any={}){if(!testCookie){const login=await request("/api/auth/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({pin:"654321"})});testCookie=login.headers.get("set-cookie")!.split(";")[0];}return app.request(path,{...init,headers:{...(init.headers||{}),Cookie:testCookie}})}
 describe("API El Pollo Fiero",()=>{
+ test("protege API y rechaza PIN incorrecto",async()=>{const denied=await app.request("/api/products");expect(denied.status).toBe(401);const bad=await app.request("/api/auth/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({pin:"000000"})});expect(bad.status).toBe(401);});
  test("health responde",async()=>{const r=await app.request("/api/health");expect(r.status).toBe(200);expect((await r.json()).ok).toBe(true)});
  test("catálogo inicial contiene los siete productos",async()=>{const r=await app.request("/api/products");const p=await r.json();expect(p.length).toBeGreaterThanOrEqual(7);expect(p.find(x=>x.name==="Costillar").price).toBe(6000)});
  test("rechaza pedido sin agregado en colación",async()=>{const p=db.query("SELECT id FROM products WHERE name='Costillar'").get() as {id:number};const r=await app.request("/api/orders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({orderType:"local",paymentMethod:"efectivo",items:[{productId:p.id,quantity:1,modifiers:[]}]})});expect(r.status).toBe(400)});
