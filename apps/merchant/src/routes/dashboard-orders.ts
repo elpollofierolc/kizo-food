@@ -117,8 +117,8 @@ dashboardOrders.post(
       paidAmountCents?: number
       /** Tip amount in cents (0 if no tip) */
       tipCents?: number
-      /** 'cash' | 'card' */
-      paymentMethod?: 'cash' | 'card'
+      /** 'cash' | 'card' | 'transfer' — manual bank transfer recording */
+      paymentMethod?: 'cash' | 'card' | 'transfer'
       /** Finix checkout form ID — stored so refunds can resolve the transfer */
       checkoutFormId?: string
       /** Converge ssl_txn_id or pre-resolved Finix transfer ID — stored for refund processing */
