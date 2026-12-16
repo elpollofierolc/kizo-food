@@ -1024,7 +1024,7 @@ async function main() {
   // NOTE: Do NOT use process.env.HOSTNAME — on Windows the OS automatically sets
   // HOSTNAME to the machine name (e.g. DESKTOP-ABC123), which would bind the server
   // to the network interface instead of loopback. Use SERVER_BIND instead.
-  const hostname = process.env.SERVER_BIND || '127.0.0.1'
+  const hostname = process.env.SERVER_BIND || (process.env.RAILWAY_ENVIRONMENT ? '0.0.0.0' : '127.0.0.1')
 
   const server = Bun.serve<CounterWsData>({
     port,
