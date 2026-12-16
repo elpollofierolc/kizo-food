@@ -10,7 +10,7 @@ const productPhotos=[
 {match:["pollo","colación","colacion"],url:"https://tb-static.uber.com/prod/image-proc/processed_images/2f384e19f8eb79f1cec6c373b27c6c88/3ac2b39ad528f8c8c5dc77c59abb683d.jpeg"},
 {match:["costillar"],url:"https://tb-static.uber.com/prod/image-proc/processed_images/9b663bee4115db2331f4ad3d49783582/c73ecc27d2a9eaa735b1ee95304ba588.jpeg"},
 {match:["chuleta"],url:"https://snapcalorie-webflow-website.s3.us-east-2.amazonaws.com/media/food_pics_v2/medium/chuleta_de_cerdo_natural_asada.jpg"},
-{match:["lomito"],url:"https://tofuu.getjusto.com/orioneat-local/resized2/wmNs4nXwtPPauQqBy-2400-x.webp"}
+{match:["lomito","pulpa"],url:"https://www.800.cl/galeriasitios/Och/2022/3/15/Och__800-Juan-y-Medio-Tobalaba-2022-03-GFplatos-F6-IMG_2177.jpg"}
 ];
 function productPhoto(p){const n=(p.name+" "+p.category).toLowerCase();return productPhotos.find(x=>x.match.some(k=>n.includes(k)))?.url||""}
 function renderCatalog(){const cats=["Todos",...new Set(products.map(p=>p.category))];$("#categories").innerHTML=cats.map(c=>`<button class="${category===c?"selected":""}" data-cat="${c}">${c}</button>`).join("");$("#catalog").innerHTML=products.filter(p=>category==="Todos"||p.category===category).map(p=>{const photo=productPhoto(p);return `<button class="product" data-id="${p.id}">${photo?`<img class="product-photo" src="${photo}" alt="${p.name}" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:`<span class="product-placeholder">🍽️</span>`}<span class="product-info"><strong>${p.name}</strong><span>${money(p.price)}</span></span></button>`}).join("")}
