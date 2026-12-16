@@ -1,6 +1,6 @@
 ﻿{
-  "name": "Kizo Merchant",
-  "short_name": "Merchant",
+  "name": "El Pollo Fiero",
+  "short_name": "Pollo Fiero",
   "id": "/merchant",
   "description": "Manage orders, menu, and your restaurant profile",
   "start_url": "/merchant",
