@@ -27,8 +27,8 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.87.0",
-    "sam-fsm": "^1.0.0",
-    "sam-pattern": "1.6.1",
+    "sam-fsm": "0.9.24",
+    "sam-pattern": "1.5.10",
     "@noble/ed25519": "^2.3.0",
     "hono": "^4.12.8",
     "nodemailer": "^8.0.3",
