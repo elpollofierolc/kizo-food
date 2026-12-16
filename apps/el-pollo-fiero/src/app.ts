@@ -31,7 +31,7 @@ app.use("/api/*",async(c,next)=>{
  const session=db.query("SELECT s.user_id,u.role,u.name FROM sessions s LEFT JOIN app_users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>datetime('now') AND (s.user_id IS NULL OR u.active=1)").get(hashToken(token)) as any;
  if(!session)return c.json({error:"Sesión vencida. Inicia sesión nuevamente."},401);
  const role=session.role||"administrador";
- const adminOnly=path.startsWith("/api/users")||path.startsWith("/api/backup")||(path==="/api/products"&&c.req.method==="POST")||(path.startsWith("/api/stock")&&c.req.method!=="GET")||(path.startsWith("/api/suppliers")&&c.req.method!=="GET")||(path.startsWith("/api/purchases")&&c.req.method!=="GET")||(path.startsWith("/api/recipes")&&c.req.method!=="GET")||(path.startsWith("/api/employees")&&c.req.method!=="GET")||(path.startsWith("/api/expenses")&&c.req.method==="POST")||(path.startsWith("/api/shifts/")&&path.endsWith("/close"));
+ const adminOnly=path.startsWith("/api/users")||path.startsWith("/api/backup")||(path.startsWith("/api/products")&&c.req.method!=="GET")||(path.startsWith("/api/stock")&&c.req.method!=="GET")||(path.startsWith("/api/suppliers")&&c.req.method!=="GET")||(path.startsWith("/api/purchases")&&c.req.method!=="GET")||(path.startsWith("/api/recipes")&&c.req.method!=="GET")||(path.startsWith("/api/employees")&&c.req.method!=="GET")||(path.startsWith("/api/expenses")&&c.req.method==="POST")||(path.startsWith("/api/shifts/")&&path.endsWith("/close"));
  if(adminOnly&&role!=="administrador")return c.json({error:"Tu usuario no tiene permiso para esta operación"},403);
  if((role==="cocina"||role==="reparto")&&c.req.method!=="GET")return c.json({error:"Tu perfil solo tiene acceso de consulta"},403);
  c.set("user" as never,{id:session.user_id,name:session.name||"Administrador",role} as never);
@@ -66,6 +66,7 @@ app.post("/api/products", async c => {
  const r = db.query("INSERT INTO products(name,category,price,unit,image_data) VALUES(?,?,?,?,?)").run(name,category,b.price,unit,imageData);
  return c.json({id:Number(r.lastInsertRowid),duplicate:false},201);
 });
+app.post("/api/products/:id/deactivate",c=>{const id=Number(c.req.param("id"));if(!Number.isInteger(id)||id<=0)return c.json({error:"ID de producto inválido"},400);const r=db.query("UPDATE products SET active=0 WHERE id=? AND active=1").run(id);if(!r.changes)return c.json({error:"El producto ya no existe o fue eliminado"},404);return c.json({ok:true});});
 app.post("/api/orders", async c => {
  const b = await c.req.json();
  const allowed = ["efectivo","tarjeta","transferencia"];
