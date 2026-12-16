@@ -1,4 +1,4 @@
-﻿{
+{
   "name": "@kizo/merchant-appliance",
   "version": "1.0.0",
   "description": "ARM cluster appliance bridging customers and merchant POS systems",
@@ -22,7 +22,8 @@
     "test:e2e": "bunx playwright test",
     "test:e2e:headed": "bunx playwright test --headed",
     "test:e2e:debug": "bunx playwright test --debug",
-    "test:e2e:install": "bunx playwright install chromium"
+    "test:e2e:install": "bunx playwright install chromium",
+    "db:seed:pollo-fiero": "bun run scripts/seed-el-pollo-fiero.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.87.0",
