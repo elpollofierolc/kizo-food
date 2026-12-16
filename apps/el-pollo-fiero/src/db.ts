@@ -98,3 +98,5 @@ if (count.n === 0) {
 }
 
 try { db.exec("ALTER TABLE sessions ADD COLUMN user_id INTEGER"); } catch {}
+
+try { db.exec("ALTER TABLE products ADD COLUMN image_data TEXT"); } catch {}
