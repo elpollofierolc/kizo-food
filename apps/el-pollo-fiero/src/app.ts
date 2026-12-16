@@ -1,32 +1,53 @@
 import { Hono } from "hono";
 import { db } from "./db";
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual, scryptSync } from "node:crypto";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 
 type ItemInput = { productId:number; quantity:number; modifiers?:string[] };
 const app = new Hono();
 app.get("/api/health", c => c.json({ok:true, app:"El Pollo Fiero"}));
 const hashToken=(token:string)=>createHash("sha256").update(token).digest("hex");
+const pinHash=(pin:string,salt:string)=>scryptSync(pin,salt,64).toString("hex");
 app.post("/api/auth/login",async c=>{
- const pin=String((await c.req.json()).pin||""), expected=process.env.ADMIN_PIN||"";
- if(!expected)return c.json({error:"Falta configurar ADMIN_PIN en el servidor"},503);
- const supplied=Buffer.from(pin), configured=Buffer.from(expected);
- if(supplied.length!==configured.length||!timingSafeEqual(supplied,configured))return c.json({error:"PIN incorrecto"},401);
+ const pin=String((await c.req.json()).pin||"");
+ if(!/^\d{4,8}$/.test(pin))return c.json({error:"El PIN debe tener entre 4 y 8 números"},400);
+ const users=db.query("SELECT id,name,role,pin_hash FROM app_users WHERE active=1").all() as any[];
+ let account:any=null;
+ for(const u of users){const [salt,hash]=String(u.pin_hash).split(":");if(salt&&hash&&timingSafeEqual(Buffer.from(pinHash(pin,salt)),Buffer.from(hash))) {account=u;break;}}
+ let role="administrador", userId:number|null=null, name="Administrador";
+ if(account){role=account.role;userId=account.id;name=account.name;}
+ else if(process.env.ADMIN_PIN){const supplied=Buffer.from(pin),configured=Buffer.from(process.env.ADMIN_PIN);if(supplied.length!==configured.length||!timingSafeEqual(supplied,configured))return c.json({error:"PIN incorrecto"},401);}
+ else return c.json({error:"PIN incorrecto"},401);
  const token=randomBytes(32).toString("base64url");
- db.query("INSERT INTO sessions(token_hash,expires_at) VALUES(?,datetime('now','+12 hours'))").run(hashToken(token));
+ db.query("INSERT INTO sessions(token_hash,expires_at,user_id) VALUES(?,datetime('now','+12 hours'),?)").run(hashToken(token),userId);
  setCookie(c,"pf_session",token,{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"Strict",path:"/",maxAge:43200});
- return c.json({ok:true});
+ return c.json({ok:true,user:{name,role}});
 });
 app.use("/api/*",async(c,next)=>{
  const path=c.req.path;
  if(path==="/api/health"||path==="/api/auth/login")return next();
  const token=getCookie(c,"pf_session");
  if(!token)return c.json({error:"Debes iniciar sesión"},401);
- const session=db.query("SELECT token_hash FROM sessions WHERE token_hash=? AND expires_at>datetime('now')").get(hashToken(token));
+ const session=db.query("SELECT s.user_id,u.role,u.name FROM sessions s LEFT JOIN app_users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>datetime('now') AND (s.user_id IS NULL OR u.active=1)").get(hashToken(token)) as any;
  if(!session)return c.json({error:"Sesión vencida. Inicia sesión nuevamente."},401);
+ const role=session.role||"administrador";
+ const adminOnly=path.startsWith("/api/users")||path.startsWith("/api/backup")||(path==="/api/products"&&c.req.method==="POST")||(path.startsWith("/api/stock")&&c.req.method!=="GET")||(path.startsWith("/api/suppliers")&&c.req.method!=="GET")||(path.startsWith("/api/purchases")&&c.req.method!=="GET")||(path.startsWith("/api/recipes")&&c.req.method!=="GET")||(path.startsWith("/api/employees")&&c.req.method!=="GET")||(path.startsWith("/api/expenses")&&c.req.method==="POST")||(path.startsWith("/api/shifts/")&&path.endsWith("/close"));
+ if(adminOnly&&role!=="administrador")return c.json({error:"Tu usuario no tiene permiso para esta operación"},403);
+ if((role==="cocina"||role==="reparto")&&c.req.method!=="GET")return c.json({error:"Tu perfil solo tiene acceso de consulta"},403);
+ c.set("user" as never,{id:session.user_id,name:session.name||"Administrador",role} as never);
  await next();
 });
-app.get("/api/auth/me",c=>c.json({authenticated:true}));
+app.get("/api/auth/me",c=>c.json({authenticated:true,user:c.get("user" as never)}));
+app.get("/api/users",c=>c.json(db.query("SELECT id,name,role,employee_id,created_at FROM app_users WHERE active=1 ORDER BY name").all()));
+app.post("/api/users",async c=>{
+ const b=await c.req.json(),name=String(b.name||"").trim(),pin=String(b.pin||""),role=String(b.role||"cajero"),employeeId=b.employeeId?Number(b.employeeId):null;
+ if(!name||name.length>120||!/^\d{4,8}$/.test(pin)||!["administrador","cajero","cocina","reparto"].includes(role))return c.json({error:"Nombre, cargo o PIN inválido. Usa un PIN de 4 a 8 números."},400);
+ if(db.query("SELECT id FROM app_users WHERE active=1 AND name=?").get(name))return c.json({error:"Ya existe un usuario con ese nombre"},409);
+ const salt=randomBytes(16).toString("hex"),hash=salt+":"+pinHash(pin,salt);
+ const r=db.query("INSERT INTO app_users(employee_id,name,role,pin_hash) VALUES(?,?,?,?)").run(employeeId,name,role,hash);
+ return c.json({id:Number(r.lastInsertRowid)},201);
+});
+app.post("/api/users/:id/deactivate",c=>{const id=Number(c.req.param("id"));if(!Number.isInteger(id))return c.json({error:"ID inválido"},400);db.query("UPDATE app_users SET active=0 WHERE id=?").run(id);db.query("DELETE FROM sessions WHERE user_id=?").run(id);return c.json({ok:true});});
 app.post("/api/auth/logout",c=>{
  const token=getCookie(c,"pf_session");
  if(token)db.query("DELETE FROM sessions WHERE token_hash=?").run(hashToken(token));
