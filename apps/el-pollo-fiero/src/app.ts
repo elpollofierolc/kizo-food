@@ -44,4 +44,40 @@ app.get("/api/reports/today", c => {
  const payments = db.query("SELECT payment_method,COALESCE(SUM(total),0) AS total FROM orders WHERE date(created_at)=date('now','localtime') GROUP BY payment_method").all();
  return c.json({ ...(row as object), payments });
 });
+
+app.get("/api/stock", c => c.json(db.query("SELECT * FROM stock_items WHERE active=1 ORDER BY name").all()));
+app.post("/api/stock", async c => {
+ const b=await c.req.json();
+ if(typeof b.name!=="string"||!b.name.trim()||!Number.isFinite(b.currentStock??0)||Number(b.currentStock??0)<0||!Number.isFinite(b.minStock??0)||Number(b.minStock??0)<0) return c.json({error:"Datos de insumo inválidos"},400);
+ const r=db.query("INSERT INTO stock_items(name,unit,current_stock,min_stock,cost_per_unit,expiry_date) VALUES(?,?,?,?,?,?)").run(b.name.trim().slice(0,120),String(b.unit||"unidad").slice(0,30),Number(b.currentStock||0),Number(b.minStock||0),Math.max(0,Math.trunc(Number(b.costPerUnit||0))),b.expiryDate||null);
+ return c.json({id:Number(r.lastInsertRowid)},201);
+});
+app.post("/api/stock/:id/movements", async c => {
+ const b=await c.req.json(), id=Number(c.req.param("id")), qty=Number(b.quantity), type=String(b.type||"");
+ if(!Number.isInteger(id)||!Number.isFinite(qty)||qty<=0||qty>100000||!["entrada","salida","ajuste","merma"].includes(type)) return c.json({error:"Movimiento inválido"},400);
+ try {
+  db.transaction(()=>{
+   const item=db.query("SELECT current_stock FROM stock_items WHERE id=? AND active=1").get(id) as {current_stock:number}|null;
+   if(!item) throw new Error("Insumo no encontrado");
+   const next=type==="entrada"?item.current_stock+qty:type==="ajuste"?qty:item.current_stock-qty;
+   if(next<0) throw new Error("Stock insuficiente");
+   db.query("UPDATE stock_items SET current_stock=? WHERE id=?").run(next,id);
+   db.query("INSERT INTO stock_movements(stock_item_id,movement_type,quantity,unit_cost,reason,reference) VALUES(?,?,?,?,?,?)").run(id,type,qty,Math.max(0,Math.trunc(Number(b.unitCost||0))),String(b.reason||"").slice(0,200),String(b.reference||"").slice(0,100));
+  })();
+  return c.json({ok:true});
+ } catch(e){return c.json({error:e instanceof Error?e.message:"No se pudo registrar"},400)}
+});
+app.get("/api/stock/:id/movements", c => {
+ const id=Number(c.req.param("id"));
+ if(!Number.isInteger(id)) return c.json({error:"ID inválido"},400);
+ return c.json(db.query("SELECT * FROM stock_movements WHERE stock_item_id=? ORDER BY id DESC LIMIT 100").all(id));
+});
+app.get("/api/suppliers", c => c.json(db.query("SELECT * FROM suppliers WHERE active=1 ORDER BY name").all()));
+app.post("/api/suppliers", async c => {
+ const b=await c.req.json();
+ if(typeof b.name!=="string"||!b.name.trim()) return c.json({error:"El nombre del proveedor es obligatorio"},400);
+ const r=db.query("INSERT INTO suppliers(name,rut,phone,email,notes) VALUES(?,?,?,?,?)").run(b.name.trim().slice(0,120),String(b.rut||"").slice(0,20),String(b.phone||"").slice(0,40),String(b.email||"").slice(0,120),String(b.notes||"").slice(0,500));
+ return c.json({id:Number(r.lastInsertRowid)},201);
+});
+
 export default app;
