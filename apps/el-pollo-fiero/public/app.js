@@ -1,3 +1,4 @@
+document.querySelectorAll(".brand-logo").forEach(img=>{if(window.PF_LOGO)img.src=window.PF_LOGO;});
 const $=s=>document.querySelector(s);let products=[],cart=[],category="Todos",pendingProduct=null;
 const money=n=>new Intl.NumberFormat("es-CL",{style:"currency",currency:"CLP",maximumFractionDigits:0}).format(n);
 async function api(path,opts={}){const r=await fetch("/api"+path,{credentials:"same-origin",headers:{"Content-Type":"application/json"},...opts});const data=await r.json();if(r.status===401){showLogin();throw new Error(data.error||"Sesión vencida")}if(!r.ok)throw new Error(data.error||"Error de conexión");return data}
