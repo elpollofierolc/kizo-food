@@ -131,4 +131,5 @@ app.post("/api/expenses", async c => {
  const r=db.query("INSERT INTO expenses(description,category,amount,payment_method,notes) VALUES(?,?,?,?,?)").run(b.description.trim().slice(0,120),String(b.category||"General").slice(0,60),amount,b.paymentMethod,String(b.notes||"").slice(0,300));
  return c.json({id:Number(r.lastInsertRowid)},201);
 });
-\nexport default app;
+
+export default app;
