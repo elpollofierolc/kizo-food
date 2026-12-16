@@ -7,3 +7,10 @@
 body{background:linear-gradient(180deg,#fff8ed 0%,#f8ead5 100%)}nav{background:#fffdf8;border-bottom:2px solid var(--brand-gold)}nav button.active{box-shadow:0 3px 0 var(--brand-gold)}.panel,.ticket,.stat{border-color:#f0d7ad;box-shadow:0 5px 18px #5b2b1010}.product{padding:0;overflow:hidden;min-height:205px;border:1px solid #f0d7ad;box-shadow:0 4px 12px #5b2b1010;display:flex;flex-direction:column;justify-content:flex-start}.product-photo,.product-placeholder{width:100%;height:132px;object-fit:cover;display:block;background:var(--brand-cream)}.product-placeholder{display:grid;place-items:center;font-size:46px}.product-info{width:100%;padding:12px 14px;display:flex;flex-direction:column;gap:7px;text-align:left}.product-info strong{color:var(--brand-ink);margin:0;font-size:15px}.product-info>span{font-weight:900;color:var(--brand-red);font-size:16px}.login-screen{background:radial-gradient(circle at 50% 15%,#6a2417,var(--brand-ink) 65%)}.login-card{border:3px solid var(--brand-gold)}
 
 .brand-logo{display:block;width:76px;height:76px;object-fit:contain;border-radius:14px;background:#fff;flex:0 0 auto}.login-card .brand-logo{width:170px;height:156px;margin:0 auto 12px}.brand{display:flex;align-items:center;gap:12px}.brand .brand-logo{width:104px;height:104px}header .brand strong{display:block}
+
+/* Ajuste visible reforzado del logotipo */
+header{height:172px!important;min-height:172px!important}
+header .brand{min-height:156px!important;gap:16px!important}
+header .brand .brand-logo{width:148px!important;height:148px!important;max-width:none!important;max-height:none!important;object-fit:contain!important;flex:0 0 148px!important}
+.login-card .brand-logo{width:220px!important;height:200px!important;max-width:none!important;max-height:none!important;object-fit:contain!important}
+@media(max-width:480px){header{height:150px!important;min-height:150px!important}header .brand .brand-logo{width:124px!important;height:124px!important;flex-basis:124px!important}}
