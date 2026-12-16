@@ -66,6 +66,14 @@ CREATE TABLE IF NOT EXISTS expenses (
  notes TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_expenses_created ON expenses(created_at);
+CREATE TABLE IF NOT EXISTS shifts (
+ id INTEGER PRIMARY KEY AUTOINCREMENT, employee_name TEXT NOT NULL,
+ opening_cash INTEGER NOT NULL CHECK(opening_cash >= 0), closing_cash INTEGER,
+ expected_cash INTEGER, difference INTEGER, status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','closed')),
+ opened_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, closed_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_shifts_status ON shifts(status,opened_at);
+
 
 `);
 const count = db.query("SELECT COUNT(*) AS n FROM products").get() as {n:number};
