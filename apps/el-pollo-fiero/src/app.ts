@@ -1,11 +1,40 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { db } from "./db";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 
 type ItemInput = { productId:number; quantity:number; modifiers?:string[] };
 const app = new Hono();
 app.use("/api/*", cors({ origin: (origin) => origin || "*", allowMethods:["GET","POST","PATCH"], allowHeaders:["Content-Type"] }));
 app.get("/api/health", c => c.json({ok:true, app:"El Pollo Fiero"}));
+const hashToken=(token:string)=>createHash("sha256").update(token).digest("hex");
+app.post("/api/auth/login",async c=>{
+ const pin=String((await c.req.json()).pin||""), expected=process.env.ADMIN_PIN||"";
+ if(!expected)return c.json({error:"Falta configurar ADMIN_PIN en el servidor"},503);
+ const supplied=Buffer.from(pin), configured=Buffer.from(expected);
+ if(supplied.length!==configured.length||!timingSafeEqual(supplied,configured))return c.json({error:"PIN incorrecto"},401);
+ const token=randomBytes(32).toString("base64url");
+ db.query("INSERT INTO sessions(token_hash,expires_at) VALUES(?,datetime('now','+12 hours'))").run(hashToken(token));
+ setCookie(c,"pf_session",token,{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"Strict",path:"/",maxAge:43200});
+ return c.json({ok:true});
+});
+app.use("/api/*",async(c,next)=>{
+ const path=c.req.path;
+ if(path==="/api/health"||path==="/api/auth/login")return next();
+ const token=getCookie(c,"pf_session");
+ if(!token)return c.json({error:"Debes iniciar sesión"},401);
+ const session=db.query("SELECT token_hash FROM sessions WHERE token_hash=? AND expires_at>datetime('now')").get(hashToken(token));
+ if(!session)return c.json({error:"Sesión vencida. Inicia sesión nuevamente."},401);
+ await next();
+});
+app.get("/api/auth/me",c=>c.json({authenticated:true}));
+app.post("/api/auth/logout",c=>{
+ const token=getCookie(c,"pf_session");
+ if(token)db.query("DELETE FROM sessions WHERE token_hash=?").run(hashToken(token));
+ deleteCookie(c,"pf_session",{path:"/"});
+ return c.json({ok:true});
+});
 app.get("/api/products", c => c.json(db.query("SELECT id,name,category,price,unit FROM products WHERE active=1 ORDER BY category,name").all()));
 app.post("/api/products", async c => {
  const b = await c.req.json();
