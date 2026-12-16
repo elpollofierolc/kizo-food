@@ -86,6 +86,7 @@ import { employees } from './routes/employees'
 import { terminals } from './routes/terminals'
 import { reservations } from './routes/reservations'
 import { ingredients } from './routes/ingredients'
+import { inventory } from './routes/inventory'
 import { manager } from './routes/manager'
 import { oos } from './routes/oos'
 import { advanceOrders } from './routes/advance-orders'
@@ -649,6 +650,7 @@ app.route('/', events)
 app.route('/', counter)
 app.route('/', reservations)
 app.route('/', ingredients)
+app.route('/', inventory)
 app.route('/', manager)
 app.route('/', oos)
 app.route('/', advanceOrders)
