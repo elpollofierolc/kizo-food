@@ -876,3 +876,16 @@ CREATE TABLE IF NOT EXISTS inventory_lots (
  expires_on TEXT, supplier_name TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_inventory_lots_item_expiry ON inventory_lots(inventory_item_id,expires_on);
+
+
+-- Configurable recipe quantities per menu item; no quantities are assumed by default.
+CREATE TABLE IF NOT EXISTS inventory_recipes (
+ id TEXT PRIMARY KEY,
+ merchant_id TEXT NOT NULL REFERENCES merchants(id) ON DELETE CASCADE,
+ menu_item_id TEXT NOT NULL REFERENCES menu_items(id) ON DELETE CASCADE,
+ inventory_item_id TEXT NOT NULL REFERENCES inventory_items(id) ON DELETE CASCADE,
+ quantity_per_menu_item REAL NOT NULL CHECK(quantity_per_menu_item>0),
+ created_at TEXT NOT NULL DEFAULT (datetime('now')),
+ UNIQUE(menu_item_id,inventory_item_id)
+);
+CREATE INDEX IF NOT EXISTS idx_inventory_recipes_menu_item ON inventory_recipes(menu_item_id);
