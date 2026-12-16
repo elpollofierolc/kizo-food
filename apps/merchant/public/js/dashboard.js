@@ -214,7 +214,7 @@ function initSidebarCollapse() {
 const SERVER_SECTIONS = new Set(['orders', 'order', 'reservations', 'gift-cards', 'oos', 'weather'])
 
 /** Sections restricted to manager/owner employee role only. */
-const MANAGER_ONLY_SECTIONS = new Set(['reports', 'backup'])
+const MANAGER_ONLY_SECTIONS = new Set(['reports', 'backup', 'inventory'])
 
 /**
  * Hides sidebar links the given role cannot access, or restores all links
