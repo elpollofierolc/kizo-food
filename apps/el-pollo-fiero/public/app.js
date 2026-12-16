@@ -3,7 +3,7 @@ const money=n=>new Intl.NumberFormat("es-CL",{style:"currency",currency:"CLP",ma
 async function api(path,opts={}){const r=await fetch("/api"+path,{headers:{"Content-Type":"application/json"},...opts});const data=await r.json();if(!r.ok)throw new Error(data.error||"Error de conexión");return data}
 function renderCatalog(){const cats=["Todos",...new Set(products.map(p=>p.category))];$("#categories").innerHTML=cats.map(c=>`<button class="${category===c?"selected":""}" data-cat="${c}">${c}</button>`).join("");$("#catalog").innerHTML=products.filter(p=>category==="Todos"||p.category===category).map(p=>`<button class="product" data-id="${p.id}"><strong>${p.name}</strong><span>${money(p.price)}</span></button>`).join("")}
 function renderCart(){const total=cart.reduce((s,x)=>s+x.price*x.quantity,0);$("#cart-count").textContent=cart.reduce((s,x)=>s+x.quantity,0)+" productos";$("#total").textContent=money(total);$("#charge").disabled=!cart.length;$("#cart").className=cart.length?"":"cart-empty";$("#cart").innerHTML=cart.length?cart.map((x,i)=>`<div class="cart-row"><div><strong>${x.name}</strong><div class="muted">${x.modifiers.join(", ")}</div><div class="muted">${x.quantity} × ${money(x.price)}</div></div><div><b>${money(x.price*x.quantity)}</b><br><button data-remove="${i}">Quitar</button></div></div>`).join(""):"Agrega productos al pedido"}
-async function load(){try{products=await api("/products");renderCatalog();renderCart();$("#connection").textContent="Conectado";await loadOrders();await loadReport();await loadStock();await loadSuppliers();await loadPurchases()}catch(e){$("#connection").textContent="Sin conexión";$("#message").textContent=e.message}}
+async function load(){try{products=await api("/products");renderCatalog();renderCart();$("#connection").textContent="Conectado";await loadOrders();await loadReport();await loadStock();await loadSuppliers();await loadPurchases();await loadRecipes()}catch(e){$("#connection").textContent="Sin conexión";$("#message").textContent=e.message}}
 async function loadStock(){const rows=await api("/stock");$("#stock-list").innerHTML=rows.length?rows.map(x=>`<div class="product-line"><span><b>${x.name}</b><br><small>${x.current_stock} ${x.unit} · mínimo ${x.min_stock} ${x.unit}</small></span><b>${x.current_stock<=x.min_stock?"⚠ Bajo": "Disponible"}</b></div>`).join(""):"No hay insumos registrados."}
 async function loadSuppliers(){const rows=await api("/suppliers");$("#supplier-list").innerHTML=rows.length?rows.map(x=>`<div class="product-line"><span><b>${x.name}</b><br><small>${x.rut||""} · ${x.phone||""} · ${x.email||""}</small></span></div>`).join(""):"No hay proveedores registrados."}
 $("#stock-form").addEventListener("submit",async e=>{e.preventDefault();const f=new FormData(e.currentTarget);try{await api("/stock",{method:"POST",body:JSON.stringify({name:f.get("name"),unit:f.get("unit"),currentStock:Number(f.get("currentStock")),minStock:Number(f.get("minStock"))})});e.currentTarget.reset();await loadStock()}catch(err){alert(err.message)}});
@@ -34,3 +34,18 @@ $("#purchase-form").addEventListener("submit",async e=>{e.preventDefault();if(!p
 $("#refresh-purchases").onclick=loadPurchases;
 
 if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});load();
+
+async function loadRecipes(){
+ const [productsRows,stockRows,recipesRows]=await Promise.all([api("/products"),api("/stock"),api("/recipes")]);
+ $("#recipe-product").innerHTML=productsRows.map(x=>`<option value="${x.id}">${x.name}</option>`).join("");
+ $("#recipe-stock").innerHTML=stockRows.map(x=>`<option value="${x.id}">${x.name} (${x.unit})</option>`).join("");
+ $("#recipe-list").innerHTML=recipesRows.length?recipesRows.map(x=>`<div class="product-line"><span><b>${x.product_name}</b><br><small>${x.quantity} ${x.unit} de ${x.stock_name} por unidad vendida</small></span></div>`).join(""):"Todavía no hay recetas configuradas.";
+}
+$("#recipe-form").addEventListener("submit",async e=>{
+ e.preventDefault();
+ const productId=Number($("#recipe-product").value),stockItemId=Number($("#recipe-stock").value),quantity=Number($("#recipe-quantity").value);
+ if(!productId||!stockItemId||!Number.isFinite(quantity)||quantity<=0){alert("Completa producto, insumo y cantidad.");return}
+ try{await api("/recipes",{method:"POST",body:JSON.stringify({productId,stockItemId,quantity})});$("#recipe-quantity").value="";await loadRecipes();alert("Receta guardada. Se descontará al cobrar.");}
+ catch(err){alert(err.message)}
+});
+$("#refresh-recipes").onclick=loadRecipes;
