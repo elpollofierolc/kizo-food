@@ -4,7 +4,8 @@
  */
 
 import { Database } from 'bun:sqlite'
-import { join } from 'node:path'
+import { join, dirname } from 'node:path'
+import { mkdirSync } from 'node:fs'
 
 let db: Database | null = null
 
@@ -18,6 +19,7 @@ export function getDatabase(): Database {
 
   const dbPath = process.env.DATABASE_PATH || join(process.cwd(), 'data', 'merchant.db')
 
+  mkdirSync(dirname(dbPath), { recursive: true })
   db = new Database(dbPath, { create: true })
 
   // Enable WAL mode for better concurrency
