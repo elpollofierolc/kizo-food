@@ -58,10 +58,13 @@ app.get("/api/products", c => c.json(db.query("SELECT id,name,category,price,uni
 app.post("/api/products", async c => {
  const b = await c.req.json();
  if (!b.name || !b.category || !Number.isInteger(b.price) || b.price < 0) return c.json({error:"Datos de producto inválidos"},400);
+ const name=String(b.name).trim(), category=String(b.category).trim(), unit=String(b.unit||"unidad");
  const imageData=b.imageData==null||b.imageData===""?null:String(b.imageData);
  if(imageData && (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(imageData)||imageData.length>1600000)) return c.json({error:"La imagen debe ser JPG, PNG o WEBP y no superar 1,2 MB después de optimizarla."},400);
- const r = db.query("INSERT INTO products(name,category,price,unit,image_data) VALUES(?,?,?,?,?)").run(String(b.name).trim(),String(b.category).trim(),b.price,b.unit || "unidad",imageData);
- return c.json({id:Number(r.lastInsertRowid)},201);
+ const existing=db.query("SELECT id,image_data FROM products WHERE active=1 AND lower(trim(name))=lower(?) AND lower(trim(category))=lower(?) AND price=? AND lower(trim(unit))=lower(?) ORDER BY id LIMIT 1").get(name,category,b.price,unit) as {id:number,image_data:string|null}|null;
+ if(existing){if(imageData)db.query("UPDATE products SET image_data=? WHERE id=?").run(imageData,existing.id);return c.json({id:existing.id,duplicate:true},200)}
+ const r = db.query("INSERT INTO products(name,category,price,unit,image_data) VALUES(?,?,?,?,?)").run(name,category,b.price,unit,imageData);
+ return c.json({id:Number(r.lastInsertRowid),duplicate:false},201);
 });
 app.post("/api/orders", async c => {
  const b = await c.req.json();
