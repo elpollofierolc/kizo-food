@@ -1505,6 +1505,18 @@
             <div class="form-group" style="align-self:flex-end"><button class="btn btn-primary" type="submit">Guardar movimiento</button></div>
           </form>
         </div>
+        <div class="profile-card" style="margin-bottom:20px">
+          <h3 class="profile-card-title">Recetas y descuento automático</h3>
+          <p class="helper-text">Indica cuánto ingrediente consume cada producto vendido. No se descuentan cantidades inventadas.</p>
+          <div class="form-row">
+            <div class="form-group" style="flex:2"><label for="inventory-recipe-menu-item">Producto del menú</label><select id="inventory-recipe-menu-item" class="form-control"></select></div>
+            <div class="form-group" style="flex:2"><label for="inventory-recipe-ingredient">Ingrediente</label><select id="inventory-recipe-ingredient" class="form-control"></select></div>
+            <div class="form-group"><label for="inventory-recipe-qty">Cantidad por venta</label><input id="inventory-recipe-qty" class="form-control" type="number" min="0.001" step="0.001" value="1"></div>
+            <div class="form-group" style="align-self:flex-end"><button id="inventory-recipe-add" class="btn btn-secondary" type="button">Agregar ingrediente</button></div>
+          </div>
+          <div id="inventory-recipe-draft" style="margin:12px 0">Selecciona un producto del menú.</div>
+          <button id="inventory-recipe-save" class="btn btn-primary" type="button">Guardar receta</button>
+        </div>
         <div class="profile-card">
           <div class="card-header"><h3 class="profile-card-title">Existencias</h3><button id="inventory-refresh" class="btn btn-secondary" type="button">Actualizar</button></div>
           <div id="inventory-alerts" style="margin-bottom:12px"></div>
