@@ -1,6 +1,11 @@
 const $=s=>document.querySelector(s);let products=[],cart=[],category="Todos",pendingProduct=null;
 const money=n=>new Intl.NumberFormat("es-CL",{style:"currency",currency:"CLP",maximumFractionDigits:0}).format(n);
-async function api(path,opts={}){const r=await fetch("/api"+path,{headers:{"Content-Type":"application/json"},...opts});const data=await r.json();if(!r.ok)throw new Error(data.error||"Error de conexión");return data}
+async function api(path,opts={}){const r=await fetch("/api"+path,{credentials:"same-origin",headers:{"Content-Type":"application/json"},...opts});const data=await r.json();if(r.status===401){showLogin();throw new Error(data.error||"Sesión vencida")}if(!r.ok)throw new Error(data.error||"Error de conexión");return data}
+function showLogin(){$("#app-shell").hidden=true;$("#login-screen").hidden=false}
+function showApp(){$("#login-screen").hidden=true;$("#app-shell").hidden=false}
+$("#login-form").addEventListener("submit",async e=>{e.preventDefault();const pin=new FormData(e.currentTarget).get("pin");try{const r=await fetch("/api/auth/login",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({pin})});const data=await r.json();if(!r.ok)throw new Error(data.error||"No se pudo ingresar");showApp();$("#login-error").textContent="";e.currentTarget.reset();await load()}catch(err){$("#login-error").textContent=err.message}});
+$("#logout-button").addEventListener("click",async()=>{try{await fetch("/api/auth/logout",{method:"POST",credentials:"same-origin"})}finally{showLogin()}});
+async function startApp(){try{const r=await fetch("/api/auth/me",{credentials:"same-origin"});if(r.ok){showApp();await load()}else showLogin()}catch{showLogin()}}
 function renderCatalog(){const cats=["Todos",...new Set(products.map(p=>p.category))];$("#categories").innerHTML=cats.map(c=>`<button class="${category===c?"selected":""}" data-cat="${c}">${c}</button>`).join("");$("#catalog").innerHTML=products.filter(p=>category==="Todos"||p.category===category).map(p=>`<button class="product" data-id="${p.id}"><strong>${p.name}</strong><span>${money(p.price)}</span></button>`).join("")}
 function renderCart(){const total=cart.reduce((s,x)=>s+x.price*x.quantity,0);$("#cart-count").textContent=cart.reduce((s,x)=>s+x.quantity,0)+" productos";$("#total").textContent=money(total);$("#charge").disabled=!cart.length;$("#cart").className=cart.length?"":"cart-empty";$("#cart").innerHTML=cart.length?cart.map((x,i)=>`<div class="cart-row"><div><strong>${x.name}</strong><div class="muted">${x.modifiers.join(", ")}</div><div class="muted">${x.quantity} × ${money(x.price)}</div></div><div><b>${money(x.price*x.quantity)}</b><br><button data-remove="${i}">Quitar</button></div></div>`).join(""):"Agrega productos al pedido"}
 async function load(){try{products=await api("/products");renderCatalog();renderCart();$("#connection").textContent="Conectado";await loadOrders();await loadReport();await loadStock();await loadSuppliers();await loadPurchases();await loadRecipes();await loadExpenses();await loadShifts()}catch(e){$("#connection").textContent="Sin conexión";$("#message").textContent=e.message}}
@@ -36,7 +41,7 @@ $("#purchase-lines").addEventListener("click",e=>{const i=e.target.dataset.purch
 $("#purchase-form").addEventListener("submit",async e=>{e.preventDefault();if(!purchaseLines.length){alert("Agrega al menos un insumo.");return}const f=new FormData(e.currentTarget);try{await api("/purchases",{method:"POST",body:JSON.stringify({supplierId:f.get("supplierId")||null,invoiceNumber:f.get("invoiceNumber"),items:purchaseLines})});purchaseLines=[];renderPurchaseLines();e.currentTarget.reset();await loadStock();await loadPurchases();alert("Compra registrada y stock actualizado.")}catch(err){alert(err.message)}});
 $("#refresh-purchases").onclick=loadPurchases;
 
-if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});load();
+if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});startApp();
 
 async function loadRecipes(){
  const [productsRows,stockRows,recipesRows]=await Promise.all([api("/products"),api("/stock"),api("/recipes")]);
