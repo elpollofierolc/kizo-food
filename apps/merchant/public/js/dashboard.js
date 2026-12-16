@@ -261,6 +261,7 @@ function showSection(name) {
     maintenance: 'Maintenance',
     health: 'System Health',
     weather: 'Weather',
+    inventory: 'Inventario',
   }
 
   state.activeSection = name
@@ -303,6 +304,8 @@ function showSection(name) {
   if (name === 'special-instructions') {
     loadSpecialInstructions()
   }
+
+  if (name === 'inventory') loadInventorySection()
 
   if (name === 'orders') {
     loadOrders()
@@ -353,6 +356,49 @@ function showSection(name) {
   if (name === 'weather') {
     loadWeather()
   }
+}
+
+
+// ---------------------------------------------------------------------------
+// Inventory — El Pollo Fiero
+// ---------------------------------------------------------------------------
+let _inventoryEventsBound = false
+async function loadInventorySection() {
+  const root = document.getElementById('inventory-items-table')
+  if (!root || !state.merchantId) return
+  root.textContent = 'Cargando…'
+  try {
+    const [itemsRes, alertsRes] = await Promise.all([
+      api(`/api/merchants/${state.merchantId}/inventory/items`),
+      api(`/api/merchants/${state.merchantId}/inventory/alerts`)
+    ])
+    if (!itemsRes.ok || !alertsRes.ok) throw new Error('No se pudo consultar el inventario')
+    const { items } = await itemsRes.json()
+    const { alerts } = await alertsRes.json()
+    const select = document.getElementById('inventory-movement-item')
+    select.innerHTML = items.map(i => `<option value="${i.id}">${escapeHtml(i.name)} (${i.stock_on_hand} ${i.unit})</option>`).join('')
+    document.getElementById('inventory-alerts').innerHTML = alerts.length
+      ? `<p style="color:#b45309;font-weight:600">${alerts.length} alerta(s): stock bajo o vencimiento próximo.</p>`
+      : '<p style="color:#15803d">Sin alertas de stock o vencimiento.</p>'
+    root.innerHTML = items.length ? `<div style="overflow-x:auto"><table class="data-table"><thead><tr><th>Producto</th><th>Existencia</th><th>Mínimo</th><th>Próximo vencimiento</th></tr></thead><tbody>${items.map(i => `<tr><td>${escapeHtml(i.name)}</td><td>${Number(i.stock_on_hand).toLocaleString('es-CL')} ${i.unit}</td><td>${i.minimum_stock} ${i.unit}</td><td>${i.next_expiry || '—'}</td></tr>`).join('')}</tbody></table></div>` : '<p>Aún no hay productos. Agrega el primero arriba.</p>'
+  } catch (err) { root.textContent = err.message || 'Error al cargar inventario' }
+  if (_inventoryEventsBound) return
+  _inventoryEventsBound = true
+  document.getElementById('inventory-item-form')?.addEventListener('submit', async e => {
+    e.preventDefault()
+    const payload = { name: document.getElementById('inventory-item-name').value, unit: document.getElementById('inventory-item-unit').value, minimumStock: Number(document.getElementById('inventory-item-min').value) }
+    const res = await api(`/api/merchants/${state.merchantId}/inventory/items`, { method:'POST', body:JSON.stringify(payload) })
+    if (!res.ok) { const d=await res.json().catch(()=>({})); showToast(d.error || 'No se pudo agregar'); return }
+    e.target.reset(); document.getElementById('inventory-item-min').value='0'; await loadInventorySection(); showToast('Producto agregado')
+  })
+  document.getElementById('inventory-movement-form')?.addEventListener('submit', async e => {
+    e.preventDefault()
+    const payload = { itemId:document.getElementById('inventory-movement-item').value, type:document.getElementById('inventory-movement-type').value, quantity:Number(document.getElementById('inventory-movement-qty').value), expiresOn:document.getElementById('inventory-movement-expiry').value || null, supplierName:document.getElementById('inventory-movement-supplier').value }
+    const res=await api(`/api/merchants/${state.merchantId}/inventory/movements`,{method:'POST',body:JSON.stringify(payload)})
+    if(!res.ok){const d=await res.json().catch(()=>({}));showToast(d.error||'No se pudo guardar');return}
+    e.target.reset(); await loadInventorySection(); showToast('Movimiento registrado')
+  })
+  document.getElementById('inventory-refresh')?.addEventListener('click', loadInventorySection)
 }
 
 // ---------------------------------------------------------------------------
