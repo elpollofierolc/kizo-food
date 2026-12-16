@@ -848,3 +848,31 @@ CREATE TABLE IF NOT EXISTS oauth_sessions (
 -- Store current schema version
 INSERT OR REPLACE INTO system_metadata (key, value) VALUES ('schema_version', '2.15.0');
 INSERT OR REPLACE INTO system_metadata (key, value) VALUES ('initialized_at', datetime('now'));
+
+
+-- Inventory ledger. Quantities use each item's configured base unit.
+CREATE TABLE IF NOT EXISTS inventory_items (
+ id TEXT PRIMARY KEY, merchant_id TEXT NOT NULL REFERENCES merchants(id) ON DELETE CASCADE,
+ name TEXT NOT NULL, unit TEXT NOT NULL CHECK(unit IN ('unit','kg','g','l','ml')),
+ minimum_stock REAL NOT NULL DEFAULT 0 CHECK(minimum_stock>=0), notes TEXT,
+ is_active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL DEFAULT (datetime('now')),
+ updated_at TEXT NOT NULL DEFAULT (datetime('now')), UNIQUE(merchant_id,name)
+);
+CREATE INDEX IF NOT EXISTS idx_inventory_items_merchant ON inventory_items(merchant_id);
+CREATE TABLE IF NOT EXISTS inventory_movements (
+ id TEXT PRIMARY KEY, merchant_id TEXT NOT NULL REFERENCES merchants(id) ON DELETE CASCADE,
+ inventory_item_id TEXT NOT NULL REFERENCES inventory_items(id),
+ movement_type TEXT NOT NULL CHECK(movement_type IN ('purchase','adjustment_in','adjustment_out','waste','sale')),
+ quantity_delta REAL NOT NULL CHECK(quantity_delta<>0), unit_cost REAL, reference TEXT, notes TEXT,
+ created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_inventory_movements_item_date ON inventory_movements(inventory_item_id,created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_inventory_movements_merchant_date ON inventory_movements(merchant_id,created_at DESC);
+CREATE TABLE IF NOT EXISTS inventory_lots (
+ id TEXT PRIMARY KEY, merchant_id TEXT NOT NULL REFERENCES merchants(id) ON DELETE CASCADE,
+ inventory_item_id TEXT NOT NULL REFERENCES inventory_items(id),
+ inventory_movement_id TEXT NOT NULL REFERENCES inventory_movements(id) ON DELETE CASCADE,
+ quantity_received REAL NOT NULL CHECK(quantity_received>0), quantity_remaining REAL NOT NULL CHECK(quantity_remaining>=0),
+ expires_on TEXT, supplier_name TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_inventory_lots_item_expiry ON inventory_lots(inventory_item_id,expires_on);
