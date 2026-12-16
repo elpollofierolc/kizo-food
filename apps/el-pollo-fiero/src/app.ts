@@ -146,4 +146,5 @@ app.post("/api/shifts/:id/close", async c => {
  if(!Number.isInteger(id)||!Number.isSafeInteger(cash)||cash<0)return c.json({error:"Monto de cierre inválido"},400);
  try { const result=db.transaction(()=>{const shift=db.query("SELECT * FROM shifts WHERE id=? AND status='open'").get(id) as any; if(!shift)throw new Error("Turno abierto no encontrado"); const sales=db.query("SELECT COALESCE(SUM(total),0) AS n FROM orders WHERE date(created_at)=date('now','localtime') AND payment_method='efectivo' AND created_at>=?").get(shift.opened_at) as {n:number}; const expensesCash=db.query("SELECT COALESCE(SUM(amount),0) AS n FROM expenses WHERE date(created_at)=date('now','localtime') AND payment_method='efectivo' AND created_at>=?").get(shift.opened_at) as {n:number}; const expected=shift.opening_cash+sales.n-expensesCash.n; db.query("UPDATE shifts SET closing_cash=?,expected_cash=?,difference=?,status='closed',closed_at=CURRENT_TIMESTAMP WHERE id=?").run(cash,expected,cash-expected,id); return {expectedCash:expected,closingCash:cash,difference:cash-expected};})(); return c.json(result); }catch(e){return c.json({error:e instanceof Error?e.message:"No se pudo cerrar el turno"},400)}
 });
-\nexport default app;
+
+export default app;
