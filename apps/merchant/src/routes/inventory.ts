@@ -81,3 +81,37 @@ inventory.get('/api/merchants/:id/inventory/alerts', authenticate, requireOwnMer
     HAVING stock_on_hand<=i.minimum_stock OR next_expiry<=date('now','+7 days') ORDER BY next_expiry`).all(c.req.param('id')!)
   return c.json({alerts:rows})
 })
+
+
+inventory.get('/api/merchants/:id/inventory/recipes/:menuItemId', authenticate, requireOwnMerchant, (c: AuthContext) => {
+  const merchantId=c.req.param('id')!, menuItemId=c.req.param('menuItemId')!
+  const db=getDatabase()
+  const menuItem=db.query('SELECT id,name FROM menu_items WHERE id=? AND merchant_id=?').get(menuItemId,merchantId)
+  if(!menuItem) return c.json({error:'Menu item not found'},404)
+  const recipe=db.query(`SELECT r.id,r.inventory_item_id,r.quantity_per_menu_item,i.name,i.unit
+    FROM inventory_recipes r JOIN inventory_items i ON i.id=r.inventory_item_id
+    WHERE r.menu_item_id=? AND r.merchant_id=? ORDER BY i.name`).all(menuItemId,merchantId)
+  return c.json({menuItem,recipe})
+})
+inventory.put('/api/merchants/:id/inventory/recipes/:menuItemId', authenticate, requireOwnMerchant, requireRole('owner','manager'), async (c: AuthContext) => {
+  const merchantId=c.req.param('id')!, menuItemId=c.req.param('menuItemId')!, body=await c.req.json()
+  if(!Array.isArray(body.ingredients)) return c.json({error:'ingredients array is required'},400)
+  const db=getDatabase()
+  const menuItem=db.query('SELECT id FROM menu_items WHERE id=? AND merchant_id=?').get(menuItemId,merchantId)
+  if(!menuItem) return c.json({error:'Menu item not found'},404)
+  const seen=new Set<string>()
+  for(const row of body.ingredients){
+    if(typeof row.inventoryItemId!=='string'||seen.has(row.inventoryItemId)||!Number.isFinite(Number(row.quantity))||Number(row.quantity)<=0)
+      return c.json({error:'Each ingredient needs a unique inventoryItemId and positive quantity'},400)
+    seen.add(row.inventoryItemId)
+    const exists=db.query('SELECT id FROM inventory_items WHERE id=? AND merchant_id=? AND is_active=1').get(row.inventoryItemId,merchantId)
+    if(!exists) return c.json({error:'An inventory item does not exist'},400)
+  }
+  const tx=db.transaction(()=>{
+    db.query('DELETE FROM inventory_recipes WHERE menu_item_id=? AND merchant_id=?').run(menuItemId,merchantId)
+    for(const row of body.ingredients) db.query('INSERT INTO inventory_recipes (id,merchant_id,menu_item_id,inventory_item_id,quantity_per_menu_item) VALUES (?,?,?,?,?)')
+      .run(generateId('rcp'),merchantId,menuItemId,row.inventoryItemId,Number(row.quantity))
+  })
+  tx()
+  return c.json({ok:true,ingredientCount:body.ingredients.length})
+})
