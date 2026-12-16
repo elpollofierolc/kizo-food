@@ -132,4 +132,18 @@ app.post("/api/expenses", async c => {
  return c.json({id:Number(r.lastInsertRowid)},201);
 });
 
-export default app;
+
+app.get("/api/shifts/current", c => c.json(db.query("SELECT * FROM shifts WHERE status='open' ORDER BY id DESC LIMIT 1").get()||null));
+app.get("/api/shifts", c => c.json(db.query("SELECT * FROM shifts ORDER BY id DESC LIMIT 100").all()));
+app.post("/api/shifts/open", async c => {
+ const b=await c.req.json(), cash=Number(b.openingCash);
+ if(typeof b.employeeName!=="string"||!b.employeeName.trim()||!Number.isSafeInteger(cash)||cash<0) return c.json({error:"Datos de apertura inválidos"},400);
+ try { const r=db.query("INSERT INTO shifts(employee_name,opening_cash) SELECT ?,? WHERE NOT EXISTS(SELECT 1 FROM shifts WHERE status='open')").run(b.employeeName.trim().slice(0,120),cash); if(!r.changes)return c.json({error:"Ya existe un turno abierto"},409); return c.json({id:Number(r.lastInsertRowid)},201); }
+ catch{return c.json({error:"No se pudo abrir el turno"},400)}
+});
+app.post("/api/shifts/:id/close", async c => {
+ const id=Number(c.req.param("id")), b=await c.req.json(), cash=Number(b.closingCash);
+ if(!Number.isInteger(id)||!Number.isSafeInteger(cash)||cash<0)return c.json({error:"Monto de cierre inválido"},400);
+ try { const result=db.transaction(()=>{const shift=db.query("SELECT * FROM shifts WHERE id=? AND status='open'").get(id) as any; if(!shift)throw new Error("Turno abierto no encontrado"); const sales=db.query("SELECT COALESCE(SUM(total),0) AS n FROM orders WHERE date(created_at)=date('now','localtime') AND payment_method='efectivo' AND created_at>=?").get(shift.opened_at) as {n:number}; const expensesCash=db.query("SELECT COALESCE(SUM(amount),0) AS n FROM expenses WHERE date(created_at)=date('now','localtime') AND payment_method='efectivo' AND created_at>=?").get(shift.opened_at) as {n:number}; const expected=shift.opening_cash+sales.n-expensesCash.n; db.query("UPDATE shifts SET closing_cash=?,expected_cash=?,difference=?,status='closed',closed_at=CURRENT_TIMESTAMP WHERE id=?").run(cash,expected,cash-expected,id); return {expectedCash:expected,closingCash:cash,difference:cash-expected};})(); return c.json(result); }catch(e){return c.json({error:e instanceof Error?e.message:"No se pudo cerrar el turno"},400)}
+});
+\nexport default app;
