@@ -26,6 +26,39 @@ CREATE TABLE IF NOT EXISTS order_items (
  modifiers TEXT NOT NULL DEFAULT '[]', line_total INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_orders_created ON orders(created_at);
+CREATE TABLE IF NOT EXISTS suppliers (
+ id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, rut TEXT, phone TEXT, email TEXT, notes TEXT,
+ active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS stock_items (
+ id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, unit TEXT NOT NULL DEFAULT 'unidad',
+ current_stock REAL NOT NULL DEFAULT 0, min_stock REAL NOT NULL DEFAULT 0,
+ cost_per_unit INTEGER NOT NULL DEFAULT 0, expiry_date TEXT, active INTEGER NOT NULL DEFAULT 1,
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS stock_movements (
+ id INTEGER PRIMARY KEY AUTOINCREMENT, stock_item_id INTEGER NOT NULL REFERENCES stock_items(id),
+ movement_type TEXT NOT NULL CHECK(movement_type IN ('entrada','salida','ajuste','merma')),
+ quantity REAL NOT NULL CHECK(quantity > 0), unit_cost INTEGER NOT NULL DEFAULT 0,
+ reason TEXT, reference TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS recipes (
+ id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INTEGER NOT NULL REFERENCES products(id),
+ stock_item_id INTEGER NOT NULL REFERENCES stock_items(id), quantity REAL NOT NULL CHECK(quantity > 0),
+ UNIQUE(product_id,stock_item_id)
+);
+CREATE TABLE IF NOT EXISTS purchases (
+ id INTEGER PRIMARY KEY AUTOINCREMENT, supplier_id INTEGER REFERENCES suppliers(id),
+ invoice_number TEXT, purchase_date TEXT NOT NULL DEFAULT CURRENT_DATE,
+ total INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'received',
+ notes TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS purchase_items (
+ id INTEGER PRIMARY KEY AUTOINCREMENT, purchase_id INTEGER NOT NULL REFERENCES purchases(id),
+ stock_item_id INTEGER NOT NULL REFERENCES stock_items(id), quantity REAL NOT NULL,
+ unit_cost INTEGER NOT NULL, line_total INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_stock_movements_item ON stock_movements(stock_item_id,created_at);
 `);
 const count = db.query("SELECT COUNT(*) AS n FROM products").get() as {n:number};
 if (count.n === 0) {
