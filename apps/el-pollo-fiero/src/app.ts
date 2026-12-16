@@ -160,6 +160,9 @@ app.post("/api/expenses", async c => {
 });
 
 
+app.get("/api/employees",c=>c.json(db.query("SELECT id,name,role,phone FROM employees WHERE active=1 ORDER BY name").all()));
+app.post("/api/employees",async c=>{const b=await c.req.json();if(typeof b.name!=="string"||!b.name.trim()||b.name.trim().length>120)return c.json({error:"Nombre de trabajador inválido"},400);const role=String(b.role||"cajero");if(!["administrador","cajero","cocina","reparto"].includes(role))return c.json({error:"Cargo inválido"},400);const r=db.query("INSERT INTO employees(name,role,phone) VALUES(?,?,?)").run(b.name.trim(),role,String(b.phone||"").slice(0,40));return c.json({id:Number(r.lastInsertRowid)},201);});
+app.post("/api/employees/:id/deactivate",c=>{const id=Number(c.req.param("id"));if(!Number.isInteger(id))return c.json({error:"ID inválido"},400);db.query("UPDATE employees SET active=0 WHERE id=?").run(id);return c.json({ok:true});});
 app.get("/api/shifts/current", c => c.json(db.query("SELECT * FROM shifts WHERE status='open' ORDER BY id DESC LIMIT 1").get()||null));
 app.get("/api/shifts", c => c.json(db.query("SELECT * FROM shifts ORDER BY id DESC LIMIT 100").all()));
 app.post("/api/shifts/open", async c => {
