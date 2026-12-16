@@ -60,7 +60,7 @@ app.get("/api/stock", c => c.json(db.query("SELECT * FROM stock_items WHERE acti
 app.post("/api/stock", async c => {
  const b=await c.req.json();
  const expiry= b.expiryDate ? String(b.expiryDate) : null;
- const validExpiry=!expiry || (/^\\d{4}-\\d{2}-\\d{2}$/.test(expiry) && !Number.isNaN(Date.parse(expiry)) && new Date(expiry).toISOString().slice(0,10)===expiry);
+ const validExpiry=!expiry || (/^\d{4}-\d{2}-\d{2}$/.test(expiry) && !Number.isNaN(Date.parse(expiry)) && new Date(expiry).toISOString().slice(0,10)===expiry);
  if(typeof b.name!=="string"||!b.name.trim()||!Number.isFinite(b.currentStock??0)||Number(b.currentStock??0)<0||!Number.isFinite(b.minStock??0)||Number(b.minStock??0)<0||!validExpiry) return c.json({error:"Datos de insumo o fecha de vencimiento inválidos"},400);
  const r=db.query("INSERT INTO stock_items(name,unit,current_stock,min_stock,cost_per_unit,expiry_date) VALUES(?,?,?,?,?,?)").run(b.name.trim().slice(0,120),String(b.unit||"unidad").slice(0,30),Number(b.currentStock||0),Number(b.minStock||0),Math.max(0,Math.trunc(Number(b.costPerUnit||0))),expiry);
  return c.json({id:Number(r.lastInsertRowid)},201);
