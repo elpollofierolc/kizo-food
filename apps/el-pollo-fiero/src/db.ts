@@ -59,6 +59,14 @@ CREATE TABLE IF NOT EXISTS purchase_items (
  unit_cost INTEGER NOT NULL, line_total INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_stock_movements_item ON stock_movements(stock_item_id,created_at);
+CREATE TABLE IF NOT EXISTS expenses (
+ id INTEGER PRIMARY KEY AUTOINCREMENT, description TEXT NOT NULL,
+ category TEXT NOT NULL DEFAULT 'General', amount INTEGER NOT NULL CHECK(amount > 0),
+ payment_method TEXT NOT NULL CHECK(payment_method IN ('efectivo','tarjeta','transferencia')),
+ notes TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_expenses_created ON expenses(created_at);
+
 `);
 const count = db.query("SELECT COUNT(*) AS n FROM products").get() as {n:number};
 if (count.n === 0) {
