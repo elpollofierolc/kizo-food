@@ -1,0 +1,22 @@
+name: Independent El Pollo Fiero app
+on:
+  push:
+    branches: [plataforma-propia]
+    paths: ['apps/el-pollo-fiero/**', '.github/workflows/independent-app-ci.yml']
+  pull_request:
+    branches: [plataforma-propia]
+    paths: ['apps/el-pollo-fiero/**', '.github/workflows/independent-app-ci.yml']
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/el-pollo-fiero
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.11
+      - run: bun install
+      - run: bun run build
+      - run: bun test
