@@ -222,6 +222,31 @@ dashboardOrders.post(
     // Orders created via the Pay flow (paidAmountCents present) start as 'paid'
     const initialStatus = body.paidAmountCents && body.paidAmountCents > 0 ? 'paid' : 'received'
 
+    // Prepare recipe-based stock deductions only for orders paid at creation.
+    // No recipe is assumed: each menu item must be configured by the merchant.
+    const inventorySaleTotals = new Map<string, number>()
+    if (initialStatus === 'paid') {
+      for (const soldItem of enrichedItems) {
+        const recipeRows = db.query<{ inventory_item_id: string; quantity_per_menu_item: number }, [string, string]>(
+          `SELECT inventory_item_id, quantity_per_menu_item FROM inventory_recipes
+           WHERE menu_item_id = ? AND merchant_id = ?`
+        ).all(soldItem.itemId, merchantId)
+        for (const recipe of recipeRows) {
+          inventorySaleTotals.set(recipe.inventory_item_id,
+            (inventorySaleTotals.get(recipe.inventory_item_id) ?? 0) + recipe.quantity_per_menu_item * soldItem.quantity)
+        }
+      }
+      for (const [inventoryItemId, required] of inventorySaleTotals) {
+        const stock = db.query<{ quantity: number }, [string]>(
+          `SELECT COALESCE(SUM(quantity_delta),0) AS quantity
+           FROM inventory_movements WHERE inventory_item_id = ?`
+        ).get(inventoryItemId)?.quantity ?? 0
+        if (stock + 0.000001 < required) {
+          return c.json({ error: 'Stock insuficiente para completar la venta', inventoryItemId, available: stock, required }, 409)
+        }
+      }
+    }
+
     // Validate scheduledFor (must be a future ISO timestamp if provided)
     let scheduledFor: string | null = null
     if (body.scheduledFor) {
@@ -275,6 +300,29 @@ dashboardOrders.post(
         feedbackToken,
       ]
     )
+
+    // Apply the configured recipe deductions atomically with a ledger entry.
+    if (inventorySaleTotals.size > 0) {
+      const deductStock = db.transaction(() => {
+        for (const [inventoryItemId, quantity] of inventorySaleTotals) {
+          db.query(`INSERT INTO inventory_movements
+            (id,merchant_id,inventory_item_id,movement_type,quantity_delta,reference,notes)
+            VALUES (?,?,?,'sale',?,?,?)`)
+            .run(generateId('imv'), merchantId, inventoryItemId, -quantity, orderId, `Venta ${orderId}`)
+          const lots = db.query(`SELECT id,quantity_remaining FROM inventory_lots
+            WHERE inventory_item_id=? AND quantity_remaining>0
+            ORDER BY CASE WHEN expires_on IS NULL THEN 1 ELSE 0 END,expires_on,created_at`).all(inventoryItemId) as Array<{id:string;quantity_remaining:number}>
+          let remaining = quantity
+          for (const lot of lots) {
+            if (remaining <= 0) break
+            const take = Math.min(remaining, lot.quantity_remaining)
+            db.query('UPDATE inventory_lots SET quantity_remaining=quantity_remaining-? WHERE id=?').run(take, lot.id)
+            remaining -= take
+          }
+        }
+      })
+      deductStock()
+    }
 
     // Fire-and-forget receipt printing — never block order confirmation
     ;(async () => {
