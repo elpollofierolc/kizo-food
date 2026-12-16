@@ -363,6 +363,7 @@ function showSection(name) {
 // Inventory — El Pollo Fiero
 // ---------------------------------------------------------------------------
 let _inventoryEventsBound = false
+let _inventoryRecipeDraft = []
 async function loadInventorySection() {
   const root = document.getElementById('inventory-items-table')
   if (!root || !state.merchantId) return
@@ -375,6 +376,11 @@ async function loadInventorySection() {
     if (!itemsRes.ok || !alertsRes.ok) throw new Error('No se pudo consultar el inventario')
     const { items } = await itemsRes.json()
     const { alerts } = await alertsRes.json()
+    if (!state.allItems.length) await loadMenu()
+    const menuSelect = document.getElementById('inventory-recipe-menu-item')
+    menuSelect.innerHTML = state.allItems.map(i => `<option value="${i.id}">${esc(i.name)}</option>`).join('')
+    const ingredientSelect = document.getElementById('inventory-recipe-ingredient')
+    ingredientSelect.innerHTML = items.map(i => `<option value="${i.id}">${esc(i.name)} (${i.unit})</option>`).join('')
     const select = document.getElementById('inventory-movement-item')
     select.innerHTML = items.map(i => `<option value="${i.id}">${escapeHtml(i.name)} (${i.stock_on_hand} ${i.unit})</option>`).join('')
     document.getElementById('inventory-alerts').innerHTML = alerts.length
@@ -384,6 +390,42 @@ async function loadInventorySection() {
   } catch (err) { root.textContent = err.message || 'Error al cargar inventario' }
   if (_inventoryEventsBound) return
   _inventoryEventsBound = true
+  const recipeMenu = document.getElementById('inventory-recipe-menu-item')
+  const renderRecipeDraft = () => {
+    const box = document.getElementById('inventory-recipe-draft')
+    box.innerHTML = _inventoryRecipeDraft.length ? _inventoryRecipeDraft.map((r,i) => {
+      const ingredient = items.find(x => x.id === r.inventoryItemId)
+      return `<div style="display:flex;justify-content:space-between;padding:6px 0"><span>${esc(ingredient?.name || 'Ingrediente')} — ${r.quantity} ${ingredient?.unit || ''}</span><button type="button" class="btn btn-ghost btn-sm" data-recipe-remove="${i}">Quitar</button></div>`
+    }).join('') : 'Sin ingredientes configurados.'
+    box.querySelectorAll('[data-recipe-remove]').forEach(btn => btn.addEventListener('click', () => {
+      _inventoryRecipeDraft.splice(Number(btn.dataset.recipeRemove),1); renderRecipeDraft()
+    }))
+  }
+  const loadRecipe = async () => {
+    const menuItemId = recipeMenu.value
+    if (!menuItemId) { _inventoryRecipeDraft=[]; renderRecipeDraft(); return }
+    const res = await api(`/api/merchants/${state.merchantId}/inventory/recipes/${menuItemId}`)
+    const data = await res.json()
+    _inventoryRecipeDraft = res.ok ? data.recipe.map(r => ({inventoryItemId:r.inventory_item_id,quantity:r.quantity_per_menu_item})) : []
+    renderRecipeDraft()
+  }
+  recipeMenu?.addEventListener('change', loadRecipe)
+  document.getElementById('inventory-recipe-add')?.addEventListener('click', () => {
+    const inventoryItemId=document.getElementById('inventory-recipe-ingredient').value
+    const quantity=Number(document.getElementById('inventory-recipe-qty').value)
+    if (!inventoryItemId || !Number.isFinite(quantity) || quantity<=0) { showToast('Indica ingrediente y cantidad','error'); return }
+    const existing=_inventoryRecipeDraft.find(x=>x.inventoryItemId===inventoryItemId)
+    if(existing) existing.quantity=quantity
+    else _inventoryRecipeDraft.push({inventoryItemId,quantity})
+    renderRecipeDraft()
+  })
+  document.getElementById('inventory-recipe-save')?.addEventListener('click', async () => {
+    if(!recipeMenu.value) return
+    const res=await api(`/api/merchants/${state.merchantId}/inventory/recipes/${recipeMenu.value}`,{method:'PUT',body:JSON.stringify({ingredients:_inventoryRecipeDraft})})
+    if(!res.ok){const d=await res.json().catch(()=>({}));showToast(d.error||'No se pudo guardar la receta','error');return}
+    showToast('Receta guardada')
+  })
+  await loadRecipe()
   document.getElementById('inventory-item-form')?.addEventListener('submit', async e => {
     e.preventDefault()
     const payload = { name: document.getElementById('inventory-item-name').value, unit: document.getElementById('inventory-item-unit').value, minimumStock: Number(document.getElementById('inventory-item-min').value) }
