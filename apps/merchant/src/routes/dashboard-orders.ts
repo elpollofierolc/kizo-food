@@ -891,7 +891,7 @@ dashboardOrders.patch(
       status: string
       paidAmountCents?: number
       tipCents?: number
-      paymentMethod?: 'cash' | 'card'
+      paymentMethod?: 'cash' | 'card' | 'transfer'
       estimatedMinutes?: number
       /** Finix checkout form ID — stored so refunds can resolve the transfer */
       checkoutFormId?: string
