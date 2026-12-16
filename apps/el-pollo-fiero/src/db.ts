@@ -74,6 +74,9 @@ CREATE TABLE IF NOT EXISTS shifts (
 );
 CREATE INDEX IF NOT EXISTS idx_shifts_status ON shifts(status,opened_at);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_one_open_shift ON shifts(status) WHERE status='open';
+CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, expires_at TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX IF NOT EXISTS idx_sessions_expiry ON sessions(expires_at);
+
 
 
 `);
